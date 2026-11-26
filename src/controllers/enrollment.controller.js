@@ -3,6 +3,7 @@ import TestSeries from "../models/TestSeries.js";
 import Test from "../models/Test.js";
 import Attempt from "../models/Attempt.js";
 import mongoose from "mongoose";
+import { MAX_ATTEMPTS_PER_TEST } from "../constants/attempts.js";
 
 /* =====================================================
    1️⃣ ENROLL IN FREE SERIES (All courses are free)
@@ -144,14 +145,19 @@ export const getMyEnrollments = async (req, res, next) => {
       const attempts = await Attempt.find({
         studentId,
         testId: { $in: testIds },
-        status: { $in: ["COMPLETED", "AUTO_SUBMITTED"] },
       });
 
       /* ================= GROUP ATTEMPTS BY TEST ================= */
       const attemptMap = new Map();
+      const attemptCountMap = new Map();
 
       for (const attempt of attempts) {
         const key = attempt.testId.toString();
+        attemptCountMap.set(key, (attemptCountMap.get(key) || 0) + 1);
+
+        if (!["COMPLETED", "AUTO_SUBMITTED"].includes(attempt.status)) {
+          continue;
+        }
 
         const totalMarks = attempt.totalMarks || 0;
         const obtainedMarks = attempt.obtainedMarks || 0;
@@ -170,6 +176,7 @@ export const getMyEnrollments = async (req, res, next) => {
       const testsWithBestScore = tests.map((test) => {
         const key = test._id.toString();
         const scores = attemptMap.get(key) || [];
+        const attemptCount = attemptCountMap.get(key) || 0;
 
         return {
           test,
@@ -178,6 +185,12 @@ export const getMyEnrollments = async (req, res, next) => {
               ? Number(Math.max(...scores).toFixed(2))
               : 0,
           alreadyAttempted: scores.length > 0,
+          attemptCount,
+          maxAttempts: MAX_ATTEMPTS_PER_TEST,
+          attemptsRemaining: Math.max(
+            MAX_ATTEMPTS_PER_TEST - attemptCount,
+            0
+          ),
         };
       });
 

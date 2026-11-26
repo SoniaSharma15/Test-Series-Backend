@@ -1,6 +1,7 @@
 import Attempt from "../models/Attempt.js";
 import Question from "../models/Question.js";
 import Test from "../models/Test.js";
+import { MAX_ATTEMPTS_PER_TEST } from "../constants/attempts.js";
 import mongoose from "mongoose";
 /* =====================================================
    1️⃣ START ATTEMPT
@@ -56,6 +57,14 @@ export const startAttempt = async (req, res, next) => {
       studentId,
       testId,
     });
+
+    if (attemptCount >= MAX_ATTEMPTS_PER_TEST) {
+      const err = new Error(
+        `Maximum of ${MAX_ATTEMPTS_PER_TEST} attempts reached for this test`
+      );
+      err.statusCode = 409;
+      throw err;
+    }
 
     const attemptNumber = attemptCount + 1;
 
@@ -895,4 +904,3 @@ export const getRecentPerformance = async (req, res, next) => {
     next(error);
   }
 };
-
